@@ -1,0 +1,5 @@
+{
+  "name": "WebSum-To-Git",
+  "install": "bash .cursor/install.sh",
+  "start": "bash .cursor/start.sh"
+}
