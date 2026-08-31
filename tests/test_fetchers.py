@@ -1,13 +1,12 @@
 import websum_to_git.fetchers as fetchers
-from websum_to_git.config import AppConfig, DefuddleConfig, GitHubConfig, HttpConfig, LLMConfig, TelegramConfig
+from websum_to_git.config import AppConfig, DefuddleConfig, GitHubConfig, HttpConfig, LLMConfig
 from websum_to_git.fetchers import FetchError, PageContent
 
 
 def _build_config(*, defuddle_enabled: bool) -> AppConfig:
     return AppConfig(
-        telegram=TelegramConfig(bot_token="token"),
         llm=LLMConfig(provider="openai", api_key="key", model="model"),
-        github=GitHubConfig(repo="owner/repo", pat="pat"),
+        github=GitHubConfig(repo="owner/repo"),
         http=HttpConfig(),
         defuddle=DefuddleConfig(enabled=defuddle_enabled),
     )

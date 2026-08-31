@@ -1,28 +1,14 @@
-telegram:
-  bot_token: "YOUR_TELEGRAM_BOT_TOKEN"
-  # 同时运行的任务数上限（吞吐优先建议 2；资源紧张可设 1）
-  max_concurrent_jobs: 2
-  # 全局等待队列上限（不含正在运行中的任务）
-  max_queue_size: 50
-  # 单个会话的等待队列上限（防止刷屏/误触）
-  max_queue_size_per_chat: 10
-
 llm:
   # provider 可选: openai / openai-response / anthropic / gemini
   provider: "openai"
-  # 对于 openai/openai-response/anthropic/gemini 兼容服务，可通过 base_url 自定义地址
-  # - openai/openai-response: 默认为 https://api.openai.com（未配置时）
-  # - anthropic: 需按兼容服务要求配置，例如 https://api.anthropic.com
-  # - gemini: 部分兼容服务通过自定义 api_endpoint 提供
   base_url: "https://api.openai.com"
   api_key: "YOUR_LLM_API_KEY"
   model: "gpt-4.1-mini"
   enable_thinking: true
-  # 单次 LLM 请求最大输入 token 数，根据模型上下文窗口调整
   max_input_tokens: 10000
 
 llm_fast:
-  # 用于标签和翻译的快速模型，可单独配置到不同端口/服务
+  # 用于标签和翻译的快速模型；不配则回退到 llm
   provider: "openai"
   base_url: "https://fast-llm.example.com"
   api_key: "YOUR_FAST_LLM_API_KEY"
@@ -31,30 +17,22 @@ llm_fast:
   max_input_tokens: 8000
 
 github:
-  repo: "owner/repo"           # 例如: yourname/your-notes-repo
+  repo: "owner/repo"           # 笔记仓库，例如 yourname/your-notes-repo
   branch: "main"
-  target_dir: "notes/telegram" # 笔记相对仓库根目录的子目录，可留空表示仓库根目录
-  pat: "YOUR_GITHUB_PAT"       # 注意不要将真实 PAT 提交到代码仓库
+  target_dir: "notes"          # 相对仓库根目录；可留空
+  # 仅抓取 GitHub 页面时可选；发布笔记走 `gh`，不需要 PAT
+  # pat: "YOUR_GITHUB_PAT"
 
 defuddle:
-  # 可选：默认开启；设为 false 可关闭短内容 Defuddle 兜底
   enabled: true
-  # 可选：默认移除 utm/fbclid/gclid 等常见追踪参数
   strip_tracking: true
-  # 可选：替换为自托管实例地址；缺省使用官方 https://defuddle.md/
   # base_url: "https://defuddle.example.com/"
 
 http:
-  # 可选：是否在抓取网页时校验 HTTPS 证书
-  # 正常情况下请保持为 true；如果本地环境证书链异常导致 SSLError，可暂时设为 false（存在安全风险）
   verify_ssl: true
 
 opencli:
-  # 通过 OpenCLI Browser Bridge 连接用户本机 Chrome（复用已登录会话）
   binary: "opencli"
-  # background: 后台自动化窗口；foreground: 在可见窗口中观察操作
   window: "background"
-  # 可选：直连 Chrome CDP，例如远程/无扩展环境 http://127.0.0.1:9222
   # cdp_endpoint: "http://127.0.0.1:9222"
-  # 单条 opencli 命令超时（秒）
   timeout: 60

@@ -1,4 +1,4 @@
 #!/bin/bash
 set -euo pipefail
 
-exec /app/.venv/bin/python src/main.py --config /app/config.yaml
+exec /app/.venv/bin/python -m websum_to_git.cli "$@"

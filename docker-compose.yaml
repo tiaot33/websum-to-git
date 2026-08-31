@@ -1,15 +1,12 @@
 services:
-  websum-to-git:
+  websum:
     build: .
-    restart: unless-stopped
-    container_name: websum-to-git
-    # 使用宿主机网络，以便 OpenCLI 连接本机 Chrome Browser Bridge（默认 localhost:19825）
+    container_name: websum
+    # 连接宿主机 Chrome Browser Bridge（默认 localhost:19825）
     network_mode: host
     environment:
       - TZ=Asia/Shanghai
     volumes:
       - ./config.yaml:/app/config.yaml:ro
-    deploy:
-      resources:
-        limits:
-          memory: 800m
+    # 示例：docker compose run --rm websum run https://example.com
+    command: ["--help"]

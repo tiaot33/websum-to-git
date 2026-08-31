@@ -12,7 +12,6 @@ from websum_to_git.config import (
     HttpConfig,
     LLMConfig,
     OpenCLIConfig,
-    TelegramConfig,
 )
 from websum_to_git.fetchers.headless import fetch_headless
 from websum_to_git.fetchers.opencli_helper import (
@@ -46,9 +45,8 @@ class ScriptedRunner:
 
 def _build_config() -> AppConfig:
     return AppConfig(
-        telegram=TelegramConfig(bot_token="token"),
         llm=LLMConfig(provider="openai", api_key="key", model="model"),
-        github=GitHubConfig(repo="owner/repo", pat="pat"),
+        github=GitHubConfig(repo="owner/repo"),
         http=HttpConfig(),
         defuddle=DefuddleConfig(enabled=False),
         opencli=OpenCLIConfig(binary="opencli", window="background"),

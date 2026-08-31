@@ -12,7 +12,7 @@
 ```mermaid
 graph LR
     MAIN[src/main.py]
-    BOT[bot.py]
+    CLI[cli.py]
     PIPE[pipeline.py]
     FETCH[fetchers/__init__.py]
     HEAD[headless.py]
@@ -23,11 +23,10 @@ graph LR
     SHOT[fetchers/screenshot.py]
     CHUNK[markdown_chunker.py]
     LLM[llm_client.py]
-    GH[github_client.py]
-    TELE[telegraph_client.py]
+    GH[gh_publisher.py]
     CFG[config.py]
 
-    MAIN --> BOT --> PIPE
+    MAIN --> CLI --> PIPE
     PIPE --> FETCH --> GH_FETCH
     FETCH --> HEAD --> STRAT
     HEAD --> OPENCLI
@@ -37,8 +36,7 @@ graph LR
     PIPE --> LLM
     PIPE --> GH
     PIPE --> TELE
-    BOT --> SHOT
-    BOT --> CFG
+    CLI --> CFG
     PIPE --> CFG
     FETCH --> CFG
 ```
@@ -49,27 +47,21 @@ graph LR
 
 ### config.py - 配置管理
 
-- dataclass: `LLMConfig`（provider/base_url/enable_thinking/max_input_tokens），`GitHubConfig`，`TelegramConfig`，`DefuddleConfig`，`HttpConfig`，聚合 `AppConfig`。
+- dataclass: `LLMConfig`、`GitHubConfig`、`DefuddleConfig`、`HttpConfig`、`OpenCLIConfig`，聚合 `AppConfig`。无 Telegram。
 - `load_config(path)`：加载 YAML，构建 fast_llm（可选，用于标签/翻译）、defuddle（可选，默认开启，可显式关闭）、http 配置；OpenAI/Responses 默认 base_url=`https://api.openai.com`。
 - `_require` 校验必填字段；`max_input_tokens` 默认 10000。
 
-### bot.py - Telegram 入口
+### cli.py - 命令行入口
 
-- 命令：`/start`、`/help`、`/url2img <url>`；心跳文件写入 `/tmp/websum_bot_heartbeat`。
-- 发送 URL：调用 `HtmlToObsidianPipeline.process_url`；完成后带删除按钮（回调 `delete_file`）。
-- 截图：`capture_screenshot` 使用 OpenCLI 连接用户 Chrome 截图。
+- 子命令：`fetch`（网页 JSON）、`summarize`（生成笔记不发布）、`publish`（`gh` 提交已有 Markdown）、`run`（抓取+总结+发布）。
+- 包装脚本：`scripts/websum`。Agent 约定见 `.cursor/skills/websum/SKILL.md`。
 
 ### pipeline.py - 摘要/发布主流程
 
-- 依赖：`fetchers.fetch_page`、`markdown_chunker`、`LLMClient`、`GitHubPublisher`、`TelegraphClient`。
-- `process_url(url)` 步骤：
-  1. Fetchers 路由抓取（专用 GitHub → Headless 策略 → 可选 Defuddle 兜底，当 markdown < 500 字符且未显式关闭 defuddle）。
-  2. `_summarize_page`：内容 < `MIN_CONTENT_FOR_SUMMARY`(500) 时跳过 LLM，仅保存原文；否则估算 tokens，短文一次总结，长文按 Markdown 分片总结并拼接。
-  3. `_generate_tags`：用 fast_llm（若配置）生成标签。
-  4. `_build_markdown`：front matter + 摘要；front matter 统一通过 PyYAML 生成；原文区一律一级标题，非中文先翻译再附原文；短内容提示“未生成 AI 摘要”；使用 fast_llm 翻译（分片）。
-  5. GitHub 发布：`GitHubPublisher.publish_markdown`，文件名 `{timestamp}-{safe_title}.md`。
-  6. Telegraph 发布（失败不致命），返回链接。
-- 其他：`delete_file(file_path)` 供 Bot 删除按钮使用。
+- 依赖：`fetchers.fetch_page`、`markdown_chunker`、`LLMClient`、`GhPublisher`。
+- `process_url(url)`：抓取 → 摘要 → Markdown → `gh api` 发布。
+- `build_note_markdown(url)`：只生成笔记，不发布。
+- `publish_markdown(...)`：把现成 Markdown 交给 `GhPublisher`。
 
 ### fetchers 包概述
 
@@ -103,7 +95,7 @@ graph LR
   - Issue/PR：正文 + 最多 10 条评论。
   - 代码文件：高亮语言探测（扩展名映射），输出代码块。
   - Gist：所有文件逐个输出。
-- 依赖 `config.github.pat`（必填）与 HTTP verify_ssl。
+- `config.github.pat` 可选（公共仓库可不填）；发布笔记不走此模块。
 
 #### screenshot.py
 
@@ -124,14 +116,10 @@ graph LR
 - Gemini：按模型自动配置 thinking_budget/level。
 - fast_llm 与主 LLM 共享接口，用于标签与翻译。
 
-### github_client.py
+### gh_publisher.py
 
-- `publish_markdown(content, source, title)`：生成 `{timestamp}-{safe_title}.md`，target_dir 可选；返回路径/commit/web_url。
-- `delete_file(file_path)`：获取 SHA 后删除（Bot 删除按钮使用）。
-
-### telegraph_client.py
-
-- 首次调用自动创建匿名账户；`publish_markdown` 将 Markdown 转为 Telegraph 支持的 h3/h4/p/pre/blockquote 等标签（移除 front matter、简化行内格式），返回 url/path。
+- 通过 `gh api -X PUT repos/{repo}/contents/{path}` 创建文件，内容为 base64。
+- 不使用 PAT / PyGithub。需要本机已 `gh auth login`。
 
 ---
 
@@ -139,19 +127,18 @@ graph LR
 
 ```mermaid
 sequenceDiagram
-    participant U as 用户
-    participant TG as Telegram Bot
+    participant U as 用户/Agent
+    participant CLI as websum CLI
     participant P as Pipeline
     participant F as Fetchers
         participant HF as OpenCLI/策略
     participant DF as Defuddle
     participant MC as markdown_chunker
     participant LC as llm_client
-    participant GH as github_client
-    participant TE as telegraph_client
+    participant GH as gh_publisher
 
-    U->>TG: 发送 URL
-    TG->>P: process_url(url)
+    U->>CLI: run URL
+    CLI->>P: process_url(url)
     P->>F: fetch_page(url)
     F->>HF: OpenCLI 抓取(未命中专用)
     HF-->>F: PageContent(opencli)
@@ -171,11 +158,9 @@ sequenceDiagram
     P->>LC: generate(generate_tags)
     LC-->>P: SummaryResult + tags
 
-    P->>GH: publish_markdown()
+    P->>GH: gh api PUT contents
     GH-->>P: file_path/commit/web_url
-    P->>TE: publish_markdown()
-    TE-->>P: telegraph_url
-    P-->>TG: PipelineResult
+    P-->>CLI: PipelineResult
 ```
 
 ---
@@ -196,6 +181,6 @@ sequenceDiagram
 - fetchers/github.py：仓库/Issue/PR/文件/Gist 路由及缺失 README/评论边界。
 - markdown_chunker.py：多级标题、长代码块、空文本、token 估算。
 - pipeline.py：短内容跳过摘要/翻译分片/H1 原文标题/标签生成。
-- bot.py：命令处理、删除回调、截图失败兜底。
+- cli.py：fetch / summarize / publish / run。
 - llm_client.py：各 provider 调用及 thinking 配置。
-- github_client.py：文件发布/删除错误处理。
+- gh_publisher.py：gh api 创建/删除文件。

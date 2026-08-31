@@ -14,10 +14,9 @@ import yaml
 from .config import AppConfig
 from .fetchers import MIN_CONTENT_FOR_SUMMARY, FetchError, PageContent, fetch_page
 from .fetchers.structs import EXTRA_META_KEYS
-from .github_client import GitHubPublisher
+from .gh_publisher import GhPublisher, PublishResult
 from .llm_client import LLMClient
 from .markdown_chunker import estimate_token_length, split_markdown_into_chunks
-from .telegraph_client import TelegraphClient
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +47,6 @@ class PipelineResult:
     file_path: str  # GitHub 文件路径
     commit_hash: str | None  # Git commit hash
     github_url: str | None  # GitHub 文件 Web 链接
-    telegraph_url: str | None  # Telegraph 预览链接
     summarized: bool = True  # 是否进行了 LLM 总结
 
 
@@ -92,10 +90,7 @@ def _is_rate_limit_error(exc: Exception) -> bool:
         return True
 
     response = getattr(exc, "response", None)
-    if getattr(response, "status_code", None) == 429:
-        return True
-
-    return False
+    return getattr(response, "status_code", None) == 429
 
 
 class HtmlToObsidianPipeline:
@@ -103,14 +98,13 @@ class HtmlToObsidianPipeline:
         self._config = config
         self._llm = LLMClient(config.llm)
         self._fast_llm = LLMClient(config.fast_llm) if config.fast_llm else self._llm
-        self._publisher = GitHubPublisher(config.github)
-        self._telegraph = TelegraphClient()
+        self._publisher = GhPublisher(config.github)
 
     def process_url(self, url: str) -> PipelineResult:
         logger.info("开始处理 URL: %s", url)
 
         # 步骤 1: 抓取并解析网页（自动选择合适的 Fetcher）
-        logger.info("步骤 1/4: 抓取并解析网页内容")
+        logger.info("步骤 1/3: 抓取并解析网页内容")
         try:
             page = fetch_page(url, self._config)
         except FetchError as exc:
@@ -120,44 +114,51 @@ class HtmlToObsidianPipeline:
         logger.info("抓取完成, 标题: %s, Markdown 长度: %d", page.title, len(page.markdown))
 
         # 步骤 2: LLM 总结
-        logger.info("步骤 2/4: 调用 LLM 生成摘要")
+        logger.info("步骤 2/3: 调用 LLM 生成摘要")
         summary_result = self._summarize_page(page)
         logger.info("摘要生成完成, AI 标题: %s", summary_result.ai_title)
 
         # 步骤 3: 构建 Markdown 并发布到 GitHub
-        logger.info("步骤 3/4: 构建 Markdown 并发布到 GitHub")
+        logger.info("步骤 3/3: 构建 Markdown 并用 gh 发布到 GitHub")
         full_markdown = self._build_markdown(
             page=page,
             summary_result=summary_result,
         )
         logger.info("Markdown 构建完成, 总长度: %d", len(full_markdown))
 
-        github_result = self._publisher.publish_markdown(
+        github_result = self.publish_markdown(
             content=full_markdown,
             source=page.final_url,
             title=summary_result.ai_title,
         )
         logger.info("GitHub 发布成功, 文件路径: %s, commit: %s", github_result.file_path, github_result.commit_hash)
 
-        # 步骤 4: 上传到 Telegraph
-        logger.info("步骤 4/4: 上传到 Telegraph")
-        telegraph_url: str | None = None
-        try:
-            telegraph_result = self._telegraph.publish_markdown(
-                title=summary_result.ai_title,
-                content=full_markdown,
-            )
-            telegraph_url = telegraph_result.url
-            logger.info("Telegraph 发布成功: %s", telegraph_url)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Telegraph 发布失败 (非致命): %s", exc)
-
         return PipelineResult(
             file_path=github_result.file_path,
             commit_hash=github_result.commit_hash,
-            github_url=github_result.web_url,
-            telegraph_url=telegraph_url,
+            github_url=github_result.github_url,
             summarized=not summary_result.skipped,
+        )
+
+    def build_note_markdown(self, url: str) -> tuple[str, str]:
+        """抓取并生成笔记 Markdown，不发布。返回 (markdown, title)。"""
+        page = fetch_page(url, self._config)
+        summary_result = self._summarize_page(page)
+        markdown = self._build_markdown(page=page, summary_result=summary_result)
+        return markdown, summary_result.ai_title
+
+    def publish_markdown(self, *, content: str, source: str, title: str) -> PipelineResult:
+        """通过 gh 把已有 Markdown 提交到 GitHub。"""
+        published: PublishResult = self._publisher.publish_markdown(
+            content=content,
+            source=source,
+            title=title,
+        )
+        return PipelineResult(
+            file_path=published.file_path,
+            commit_hash=published.commit_hash,
+            github_url=published.web_url,
+            summarized=True,
         )
 
     def _generate_with_retry(self, client: LLMClient, *, system_prompt: str | None, user_content: str) -> str:
@@ -392,5 +393,5 @@ class HtmlToObsidianPipeline:
         return front_matter + "\n".join(body_lines)
 
     def delete_file(self, file_path: str) -> str:
-        """删除 GitHub 上的文件。"""
+        """通过 gh 删除 GitHub 上的文件。"""
         return self._publisher.delete_file(file_path)

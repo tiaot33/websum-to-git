@@ -11,7 +11,6 @@ dependencies = [
     "requests",
     "pyyaml",
     "beautifulsoup4",
-    "python-telegram-bot[job-queue]",
     "openai",
     "anthropic",
     "google-genai",
@@ -22,7 +21,7 @@ dependencies = [
 ]
 
 [project.scripts]
-web-sum-to-git = "websum_to_git:main"
+websum = "websum_to_git:_entry"
 
 [build-system]
 requires = ["hatchling"]
@@ -45,7 +44,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-v --tb=short"
 markers = [
-    "functional: 需要外部服务（Telegram/LLM/GitHub 等）的真实功能测试",
+    "functional: 需要外部服务（LLM/GitHub/OpenCLI 等）的真实功能测试",
 ]
 
 [tool.ruff]

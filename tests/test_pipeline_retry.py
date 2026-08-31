@@ -38,7 +38,6 @@ def _build_pipeline() -> HtmlToObsidianPipeline:
     pipeline._llm = None
     pipeline._fast_llm = None
     pipeline._publisher = None
-    pipeline._telegraph = None
     return pipeline
 
 

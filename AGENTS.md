@@ -36,7 +36,7 @@ Keep this managed block so 'openspec update' can refresh the instructions.
   - DRY：避免在不同模块复制逻辑，优先封装公共能力
   - SOLID：保持模块/类具有单一职责，注意依赖倒置
 - 新增模块时，应保证：
-  - 单一职责清晰（如本项目中的 `html_processor`、`llm_client`、`github_client`、`pipeline`、`bot`）
+  - 单一职责清晰（如本项目中的 `cli`、`llm_client`、`gh_publisher`、`pipeline`、`fetchers`）
   - 配置与凭证集中由 `config` 模块管理，而非散落在各处
 
 ### 3. 危险操作约束

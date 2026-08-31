@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+if [[ -x "$ROOT/.venv/bin/websum" ]]; then
+  exec "$ROOT/.venv/bin/websum" "$@"
+fi
+if [[ -x "$ROOT/.venv/bin/python" ]]; then
+  exec "$ROOT/.venv/bin/python" -m websum_to_git.cli "$@"
+fi
+exec python3 -m websum_to_git.cli "$@"

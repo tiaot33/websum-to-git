@@ -1,10 +1,10 @@
 requests
 pyyaml
 beautifulsoup4
-python-telegram-bot[job-queue]
 openai
 anthropic
 google-genai
 readability-lxml
 markdownify
 tiktoken
+PyGithub
