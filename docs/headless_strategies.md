@@ -1,6 +1,6 @@
 # Headless Fetcher 策略指南
 
-WebSum-To-Git 支持使用基于 Camoufox (Headless Firefox) 的浏览器抓取方案。为了灵活应对不同网站的特殊反爬虫机制、弹窗干扰或动态加载逻辑，我们引入了 **Headless Strategy 注册表**。
+WebSum-To-Git 通过 OpenCLI 连接用户已登录的 Chrome 抓取页面。为了灵活应对不同网站的弹窗干扰或动态加载逻辑，我们引入了 **Headless Strategy 注册表**。
 
 本文档将指导开发者如何为特定网站添加自定义抓取策略。
 
@@ -49,7 +49,7 @@ from .registry import route
 def process_example(page):
     """
     可选的预处理函数。
-    page 是 Playwright 的 Page 对象。
+    page 是 OpenCLI Page 适配器（兼容原 Playwright 子集：goto/evaluate/wait/query_selector/frames）。
     """
     # 例如：点击同意按钮
     try:

@@ -55,6 +55,18 @@ class DefuddleConfig:
 
 
 @dataclass
+class OpenCLIConfig:
+    # opencli 可执行文件，可写绝对路径
+    binary: str = "opencli"
+    # 自动化窗口：background 不抢焦点，foreground 便于观察
+    window: str = "background"
+    # 可选：Chrome DevTools Protocol 地址，例如 http://127.0.0.1:9222
+    cdp_endpoint: str | None = None
+    # 单条 opencli 命令超时（秒）
+    timeout: int = 60
+
+
+@dataclass
 class AppConfig:
     telegram: TelegramConfig
     llm: LLMConfig
@@ -62,6 +74,7 @@ class AppConfig:
     http: HttpConfig
     fast_llm: LLMConfig | None = None
     defuddle: DefuddleConfig = field(default_factory=DefuddleConfig)
+    opencli: OpenCLIConfig = field(default_factory=OpenCLIConfig)
 
 
 def _require(mapping: dict[str, Any], key: str) -> Any:
@@ -109,6 +122,7 @@ def load_config(path: str | Path) -> AppConfig:
     github_raw = raw.get("github", {})
     defuddle_raw = raw.get("defuddle", {}) or {}
     http_raw = raw.get("http", {}) or {}
+    opencli_raw = raw.get("opencli", {}) or {}
 
     telegram = TelegramConfig(
         bot_token=_require(telegram_raw, "bot_token"),
@@ -143,6 +157,20 @@ def load_config(path: str | Path) -> AppConfig:
         strip_tracking=bool(defuddle_raw.get("strip_tracking", True)),
     )
 
+    window = str(opencli_raw.get("window") or "background").strip().lower()
+    if window not in {"background", "foreground"}:
+        raise ValueError("配置非法: opencli.window 必须是 background 或 foreground")
+    opencli_timeout = int(opencli_raw.get("timeout", 60))
+    if opencli_timeout <= 0:
+        raise ValueError("配置非法: opencli.timeout 必须 > 0")
+
+    opencli = OpenCLIConfig(
+        binary=str(opencli_raw.get("binary") or "opencli"),
+        window=window,
+        cdp_endpoint=opencli_raw.get("cdp_endpoint"),
+        timeout=opencli_timeout,
+    )
+
     return AppConfig(
         telegram=telegram,
         llm=llm,
@@ -150,4 +178,5 @@ def load_config(path: str | Path) -> AppConfig:
         http=http,
         fast_llm=fast_llm,
         defuddle=defuddle,
+        opencli=opencli,
     )

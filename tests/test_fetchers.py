@@ -76,7 +76,7 @@ def test_fetch_page_uses_defuddle_when_headless_fails(monkeypatch) -> None:
     calls: list[str] = []
 
     def fake_headless(_: str, __: AppConfig) -> PageContent:
-        raise FetchError("Headless 抓取失败: 缺少 Camoufox bundle")
+        raise FetchError("OpenCLI 抓取失败: 未找到 opencli 可执行文件")
 
     def fake_defuddle(url: str, _: AppConfig) -> PageContent:
         calls.append(url)
@@ -96,13 +96,13 @@ def test_fetch_page_reraises_headless_error_when_fallback_unavailable(monkeypatc
     config = _build_config(defuddle_enabled=False)
 
     def fake_headless(_: str, __: AppConfig) -> PageContent:
-        raise FetchError("Headless 抓取失败: 缺少 Camoufox bundle")
+        raise FetchError("OpenCLI 抓取失败: 未找到 opencli 可执行文件")
 
     monkeypatch.setattr(fetchers, "fetch_headless", fake_headless)
 
     try:
         fetchers.fetch_page("https://example.com/article?id=42", config)
     except FetchError as exc:
-        assert str(exc) == "Headless 抓取失败: 缺少 Camoufox bundle"
+        assert str(exc) == "OpenCLI 抓取失败: 未找到 opencli 可执行文件"
     else:
         raise AssertionError("预期抛出 FetchError")

@@ -6,7 +6,7 @@ from typing import Any, NamedTuple, cast
 
 from websum_to_git.fetchers.structs import HeadlessConfig, PageContent
 
-# 浏览器页面对象类型 (Playwright Page)
+# 浏览器页面对象类型（OpenCLI Page 适配器，兼容原 Playwright 子集）
 Page = Any
 
 logger = logging.getLogger(__name__)

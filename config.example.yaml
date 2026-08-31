@@ -48,3 +48,13 @@ http:
   # 可选：是否在抓取网页时校验 HTTPS 证书
   # 正常情况下请保持为 true；如果本地环境证书链异常导致 SSLError，可暂时设为 false（存在安全风险）
   verify_ssl: true
+
+opencli:
+  # 通过 OpenCLI Browser Bridge 连接用户本机 Chrome（复用已登录会话）
+  binary: "opencli"
+  # background: 后台自动化窗口；foreground: 在可见窗口中观察操作
+  window: "background"
+  # 可选：直连 Chrome CDP，例如远程/无扩展环境 http://127.0.0.1:9222
+  # cdp_endpoint: "http://127.0.0.1:9222"
+  # 单条 opencli 命令超时（秒）
+  timeout: 60

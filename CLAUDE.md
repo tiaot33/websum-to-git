@@ -28,11 +28,11 @@ Keep this managed block so 'openspec update' can refresh the instructions.
 
 **定位**：Telegram Bot 驱动的网页知识沉淀工具，抓取网页 → AI 总结/翻译 → 生成 Obsidian Markdown → 发布到 GitHub，并可生成 Telegraph 预览与网页截图。
 
-**核心流程**：用户发链接 → Bot 解析 → Fetchers 抓取（Headless + 策略；短内容可选 Defuddle 兜底） → LLM 总结/标签 → Markdown → GitHub 发布 → Telegraph 预览。
+**核心流程**：用户发链接 → Bot 解析 → Fetchers 抓取（OpenCLI 连接用户 Chrome + 策略；短内容可选 Defuddle 兜底） → LLM 总结/标签 → Markdown → GitHub 发布 → Telegraph 预览。
 
 **技术栈**：
 - 运行时：Python 3.13，python-telegram-bot，uv/requirements
-- 抓取：Camoufox(Playwright Firefox)，Headless 策略注册表，Defuddle（可选），PyGithub
+- 抓取：OpenCLI（用户 Chrome / Browser Bridge / 可选 CDP），Headless 策略注册表，Defuddle（可选），PyGithub
 - 数据处理：readability-lxml，BeautifulSoup，markdownify，tiktoken
 - LLM：OpenAI / OpenAI-Response / Anthropic / Gemini（可启用 thinking）
 - 工具链：pyright，ruff
@@ -47,7 +47,7 @@ flowchart TB
 
     subgraph 抓取层
         ROUTER[fetchers/__init__.py<br/>路由+兜底]
-        HEADLESS[headless.py<br/>Camoufox]
+        HEADLESS[headless.py<br/>OpenCLI]
         STRAT[headless_strategies<br/>Twitter/HF/自定义]
         DEFUDDLE[defuddle.py<br/>短内容补抓]
         GH_FETCH[github.py<br/>GitHub 专用]
@@ -95,14 +95,14 @@ flowchart TB
 
 | 模块 | 路径 | 职责 | 行数 |
 |------|------|------|------|
-| config | `src/websum_to_git/config.py` | 配置加载，支持 fast_llm/defuddle/http | 133 |
+| config | `src/websum_to_git/config.py` | 配置加载，支持 fast_llm/defuddle/http/opencli | 133 |
 | bot | `src/websum_to_git/bot.py` | Telegram 入口，摘要、删除、截图 | 231 |
 | pipeline | `src/websum_to_git/pipeline.py` | 抓取→摘要/翻译→Markdown→GitHub/Telegraph | 337 |
 | fetchers 入口 | `src/websum_to_git/fetchers/__init__.py` | 显式路由、Headless 兜底、可选 Defuddle 回退 | 116 |
-| headless+策略 | `fetchers/headless.py` + `fetchers/headless_strategies/*` | Camoufox 抓取 + Twitter/HF 等策略注册表 | 478 |
+| headless+策略 | `fetchers/headless.py` + `fetchers/headless_strategies/*` | OpenCLI 抓取 + Twitter/HF 等策略注册表 | 478 |
 | github fetcher | `src/websum_to_git/fetchers/github.py` | 仓库/Issue/PR/文件/Gist 抓取 | 362 |
 | defuddle | `src/websum_to_git/fetchers/defuddle.py` | Defuddle 代理补抓 | 111 |
-| screenshot | `src/websum_to_git/fetchers/screenshot.py` | Camoufox 网页截图 | 81 |
+| screenshot | `src/websum_to_git/fetchers/screenshot.py` | OpenCLI 网页截图 | 81 |
 | markdown_chunker | `src/websum_to_git/markdown_chunker.py` | Markdown 结构化分段/token 估算 | 380 |
 | llm_client | `src/websum_to_git/llm_client.py` | OpenAI/Anthropic/Gemini 封装 | 190 |
 | github_client | `src/websum_to_git/github_client.py` | 发布/删除 GitHub 文件 | 118 |
@@ -113,7 +113,7 @@ flowchart TB
 
 **Bot 能力速览**：
 - 发送 URL 自动抓取+摘要+发布，消息附带删除按钮
-- `/url2img <url>` 使用 Camoufox 全页截图
+- `/url2img <url>` 使用 OpenCLI 连接用户 Chrome 截图
 - `/start` `/help` 基础引导；心跳文件 `/tmp/websum_bot_heartbeat` 便于健康检查
 
 ## 快速参考
@@ -160,6 +160,11 @@ defuddle:
   base_url: null            # 可选: 自托管实例地址
 http:
   verify_ssl: true          # 抓取时是否校验证书
+opencli:
+  binary: opencli           # 可选: opencli 可执行文件
+  window: background        # background | foreground
+  cdp_endpoint: null        # 可选: Chrome CDP，例如 http://127.0.0.1:9222
+  timeout: 60               # 单条 opencli 命令超时（秒）
 ```
 
 ### 入口与调用链
@@ -168,7 +173,7 @@ main.py:main()
   └── bot.py:run_bot()
         └── TelegramBotApp.handle_message() / url2img / delete
               └── pipeline.HtmlToObsidianPipeline.process_url()
-                    ├── fetchers.fetch_page(): GitHub 专用 → Headless 策略 → 可选 Defuddle 兜底
+                    ├── fetchers.fetch_page(): GitHub 专用 → OpenCLI 策略 → 可选 Defuddle 兜底
                     ├── markdown_chunker.split_markdown_into_chunks()
                     ├── llm_client.LLMClient.generate()
                     ├── github_client.GitHubPublisher.publish_markdown()

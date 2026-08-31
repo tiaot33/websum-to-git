@@ -10,7 +10,7 @@
    - 抽取消息中的第一个 URL（默认移除常见追踪参数），或处理 `/url2img`、删除回调  
    - 将任务入队，由调度器受控并发执行（避免多任务时阻塞 update 处理）  
 2) `pipeline.HtmlToObsidianPipeline`  
-   - `fetchers.fetch_page`：显式路由（GitHub 专用）→ Camoufox Headless → Defuddle 兜底（内容 <500 且未显式关闭）  
+   - `fetchers.fetch_page`：显式路由（GitHub 专用）→ OpenCLI（用户 Chrome）→ Defuddle 兜底（内容 <500 且未显式关闭）  
    - `_summarize_page`：tiktoken 估算，短内容跳过 LLM，长内容分片总结  
    - `_generate_tags`：使用 fast_llm（可选）  
    - `_build_markdown`：front matter + 摘要；front matter 统一用 PyYAML 序列化；原文区统一一级标题，非中文先译后原文  
@@ -26,11 +26,11 @@ Markdown 输出要点：front matter 至少包含 `source/created_at/tags`，如
 - `task_queue.py`：in-memory 任务队列与并发控制（全局并发 + 单 Chat 顺序）。  
 - `pipeline.py`：抓取→摘要/翻译→Markdown→GitHub/Telegraph；常量 `MIN_CONTENT_FOR_SUMMARY=500`。  
 - `fetchers/__init__.py`：路由表 + Headless 兜底 + 可选 Defuddle 回退；`MIN_CONTENT_FOR_RETRY=500`；导出 `PageContent`、`FetchError`、`capture_screenshot`。  
-- `fetchers/headless.py` + `headless_strategies/*`：Camoufox 抓取，策略注册表（Twitter 登录遮挡/数据提取，HuggingFace iframe 跳转等）。  
-- `fetchers/camoufox_helper.py`：惰性加载 Camoufox，自动滚动，移除 Cookie/弹窗遮罩。  
+- `fetchers/headless.py` + `headless_strategies/*`：OpenCLI 抓取，策略注册表（Twitter 登录遮挡/数据提取，HuggingFace iframe 跳转等）。  
+- `fetchers/opencli_helper.py`：调用 OpenCLI Browser Bridge，自动滚动，移除 Cookie/弹窗遮罩。  
 - `fetchers/defuddle.py`：Defuddle 代理抓取 Markdown，解析 front matter 元数据并可接自托管实例。  
 - `fetchers/github.py`：PyGithub 路由仓库/Issue/PR/文件/Gist，生成 Markdown。  
-- `fetchers/screenshot.py`：Camoufox 全页截图（`/url2img` 使用）。  
+- `fetchers/screenshot.py`：OpenCLI 截图（`/url2img` 使用）。  
 - `url_utils.py`：统一移除 URL 中的常见追踪参数。  
 - `markdown_chunker.py`：Markdown 结构分片，tiktoken 估算。  
 - `llm_client.py`：OpenAI / OpenAI-Response / Anthropic / Gemini 客户端，支持 thinking 配置与超时。  
@@ -45,9 +45,9 @@ Markdown 输出要点：front matter 至少包含 `source/created_at/tags`，如
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-# 若需 Headless 抓取/截图
-pip install -U camoufox[geoip]
-python -m camoufox fetch
+# 浏览器抓取/截图依赖本机 Chrome + OpenCLI
+npm install -g @jackwener/opencli
+opencli doctor
 ```
 
 复制配置：

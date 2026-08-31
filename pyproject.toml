@@ -19,7 +19,6 @@ dependencies = [
     "markdownify",
     "tiktoken",
     "PyGithub",
-    "cloverlabs-camoufox[geoip]>=0.5.5",
 ]
 
 [project.scripts]

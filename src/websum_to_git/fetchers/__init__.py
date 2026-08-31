@@ -18,10 +18,10 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from ..url_utils import strip_tracking_params
-from .camoufox_helper import get_camoufox_browser_version
 from .defuddle import fetch_defuddle
 from .github import fetch_github
 from .headless import fetch_headless
+from .opencli_helper import get_opencli_status
 from .screenshot import capture_screenshot
 
 # 重新导出以保持向后兼容
@@ -94,15 +94,15 @@ def fetch_page(url: str, config: AppConfig) -> PageContent:
                 # 专用 Fetcher 失败后，继续执行，尝试兜底逻辑
                 break
 
-    # 2. 使用默认 HeadlessFetcher 兜底抓取
-    logger.info("使用默认 HeadlessFetcher 兜底抓取: %s", normalized_url)
+    # 2. 使用默认 OpenCLI / HeadlessFetcher 兜底抓取
+    logger.info("使用默认 OpenCLI Fetcher 兜底抓取: %s", normalized_url)
     try:
         result = _normalize_page_urls(fetch_headless(normalized_url, config))
     except FetchError as exc:
-        defuddle_result = _try_defuddle_fallback(normalized_url, config, failed_fetcher="HeadlessFetcher")
+        defuddle_result = _try_defuddle_fallback(normalized_url, config, failed_fetcher="OpenCLIFetcher")
         if defuddle_result is not None:
             logger.info(
-                "HeadlessFetcher 失败后，Defuddle 兜底成功, 内容长度: %d",
+                "OpenCLI Fetcher 失败后，Defuddle 兜底成功, 内容长度: %d",
                 len(defuddle_result.markdown.strip()),
             )
             return defuddle_result
@@ -111,7 +111,7 @@ def fetch_page(url: str, config: AppConfig) -> PageContent:
     # 3. 检查内容长度，如果过短且未显式关闭，则尝试 Defuddle 补充抓取
     if len(result.markdown.strip()) < MIN_CONTENT_FOR_RETRY and config.defuddle.enabled:
         logger.warning(
-            "Headless 抓取内容过短 (%d 字符 < %d)，尝试使用 Defuddle 重新抓取",
+            "OpenCLI 抓取内容过短 (%d 字符 < %d)，尝试使用 Defuddle 重新抓取",
             len(result.markdown.strip()),
             MIN_CONTENT_FOR_RETRY,
         )
@@ -131,7 +131,7 @@ def fetch_page(url: str, config: AppConfig) -> PageContent:
                 MIN_CONTENT_FOR_RETRY,
             )
         except Exception as exc:
-            logger.warning("Defuddle 补充抓取失败: %s，使用 Headless 结果", exc)
+            logger.warning("Defuddle 补充抓取失败: %s，使用 OpenCLI 结果", exc)
 
     return result
 
@@ -150,5 +150,5 @@ __all__ = [
     "capture_screenshot",
     "fetch_page",
     "fetch_headless",
-    "get_camoufox_browser_version",
+    "get_opencli_status",
 ]

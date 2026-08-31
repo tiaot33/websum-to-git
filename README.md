@@ -72,33 +72,33 @@
   - 你配置的 LLM 服务（OpenAI / Anthropic / Gemini 等）
   - GitHub（用于 git clone / push）
 
-## 抓取方式与 Headless 支持
+## 抓取方式与浏览器支持
 
 系统会根据 URL 自动选择合适的 Fetcher：
 
-- 优先尝试针对 Twitter、GitHub 等站点的专用抓取器
-- 默认使用 Camoufox Headless 抓取大多数页面
-- 默认会在 Headless 内容过短时再尝试 Defuddle 兜底；可通过 `defuddle.enabled: false` 关闭
+- 优先尝试针对 GitHub 等站点的专用抓取器
+- 默认通过 OpenCLI 连接你本机已登录的 Chrome，抓取大多数页面
+- 默认会在内容过短时再尝试 Defuddle 兜底；可通过 `defuddle.enabled: false` 关闭
 
-关于如何为特定网站添加自定义 Headless 抓取策略（例如处理复杂的动态网页），请参考 [Headless 策略指南](docs/headless_strategies.md)。
+关于如何为特定网站添加自定义抓取策略（例如处理复杂的动态网页），请参考 [Headless 策略指南](docs/headless_strategies.md)。
 
-
-如需启用基于 Camoufox 的 Headless 抓取，请先安装依赖：
+浏览器抓取依赖 OpenCLI Browser Bridge，请先完成：
 
 ```bash
-pip install -U camoufox[geoip]
-python -m camoufox fetch
+# Node.js >= 20.18
+npm install -g @jackwener/opencli
+opencli doctor
 ```
 
-在 Linux 服务器上如遇到缺失系统依赖，请安装 Firefox 运行依赖：`libgtk-3-0`、`libdbus-glib-1-2`、`libxt6`、`libx11-xcb1`、`libasound2` 等。
+并在 Chrome 中安装 [OpenCLI Browser Bridge 扩展](https://chromewebstore.google.com/detail/opencli/ildkmabpimmkaediidaifkhjpohdnifk)。抓取会复用你在 Chrome 里已经登录的会话。远程/无扩展环境可配置 `opencli.cdp_endpoint` 直连 Chrome CDP。
 
 ## Docker 部署
 
-仓库根目录提供了 `Dockerfile`，基于 `python:3.13-slim` 构建，已预装 Camoufox (Firefox)：
+仓库根目录提供了 `Dockerfile`，基于 `python:3.13-slim` 构建，已预装 OpenCLI。容器默认使用宿主机网络，以便连接本机 Chrome：
 
 ```bash
 docker build -t websum-to-git .
-docker run --rm \
+docker run --rm --network host \
   -v $(pwd)/config.yaml:/app/config.yaml \
   websum-to-git
 ```

@@ -25,12 +25,14 @@ source .venv/bin/activate  # Windows 用 .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-如需启用无头浏览器抓取/截图，请额外运行（首次即可）：
+浏览器抓取/截图依赖本机 Chrome 与 OpenCLI：
 
 ```bash
-pip install -U camoufox[geoip]
-python -m camoufox fetch
+npm install -g @jackwener/opencli
+opencli doctor
 ```
+
+请在 Chrome 中安装 [OpenCLI Browser Bridge](https://chromewebstore.google.com/detail/opencli/ildkmabpimmkaediidaifkhjpohdnifk)，并保持 Chrome 已登录目标站点。远程环境可配置 `opencli.cdp_endpoint`。
 
 ## 2. 准备必要账号与凭证
 
@@ -98,6 +100,11 @@ http:
   # 可选：是否在抓取网页时校验 HTTPS 证书
   # 正常情况下请保持为 true；若本地环境证书链异常导致 SSLError，可暂时设为 false（存在安全风险）
   verify_ssl: true
+
+opencli:
+  binary: "opencli"
+  window: "background"
+  timeout: 60
 ```
 
 其中 `llm` 用于网页摘要生成，`llm_fast`（可选）用于标签与翻译，可指向不同端口/模型以获得更低时延或成本；若未配置 `llm_fast`，系统会退回到 `llm`。
@@ -140,7 +147,7 @@ docker compose up --build -d
    - 先提示“已入队/排队中”，并在后台异步抓取与总结
    - 完成后返回 GitHub 文件路径/commit，含删除按钮，可一键删除本次提交
    - 若发布 Telegraph 成功，会附上预览链接
-5. 截图：发送 `/url2img https://example.com` 获取整页截图（Camoufox）
+5. 截图：发送 `/url2img https://example.com` 获取网页截图（OpenCLI / 用户 Chrome）
 6. 队列状态：发送 `/status` 查看本会话与全局队列状态
 
 ## 6. 在 Obsidian 中查看
@@ -165,8 +172,8 @@ docker compose up --build -d
   - 检查日志是否有 GitHub API 报错
 
 - **抓取结果太短/为空？**
-  - 默认使用 Headless 抓取；若内容 <500 字符且未关闭 Defuddle，会自动重试 Defuddle
-  - 部分站点需要 Camoufox，确保已安装并运行 `python -m camoufox fetch`
-  - 对登录墙/强脚本站点，尝试手动打开确认可见性
+  - 默认通过 OpenCLI 连接本机 Chrome 抓取；若内容 <500 字符且未关闭 Defuddle，会自动重试 Defuddle
+  - 确认 `opencli doctor` 为绿色，且 Chrome 已登录目标站点
+  - 对登录墙/强脚本站点，先在 Chrome 中打开并登录再抓取
 
 如果你需要更深入的定制或开发，请参考 `docs/development.md`。

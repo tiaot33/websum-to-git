@@ -3,12 +3,12 @@ services:
     build: .
     restart: unless-stopped
     container_name: websum-to-git
-    shm_size: 512m
+    # 使用宿主机网络，以便 OpenCLI 连接本机 Chrome Browser Bridge（默认 localhost:19825）
+    network_mode: host
     environment:
       - TZ=Asia/Shanghai
     volumes:
       - ./config.yaml:/app/config.yaml:ro
-    command: ["xvfb-run", "-a", "python", "main.py", "--config", "/app/config.yaml"]
     deploy:
       resources:
         limits:

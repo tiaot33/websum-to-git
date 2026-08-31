@@ -16,6 +16,7 @@ graph LR
     PIPE[pipeline.py]
     FETCH[fetchers/__init__.py]
     HEAD[headless.py]
+    OPENCLI[opencli_helper.py]
     STRAT[headless_strategies/*]
     DEFUDDLE[defuddle.py]
     GH_FETCH[fetchers/github.py]
@@ -29,6 +30,8 @@ graph LR
     MAIN --> BOT --> PIPE
     PIPE --> FETCH --> GH_FETCH
     FETCH --> HEAD --> STRAT
+    HEAD --> OPENCLI
+    SHOT --> OPENCLI
     FETCH --> DEFUDDLE
     PIPE --> CHUNK
     PIPE --> LLM
@@ -54,7 +57,7 @@ graph LR
 
 - 命令：`/start`、`/help`、`/url2img <url>`；心跳文件写入 `/tmp/websum_bot_heartbeat`。
 - 发送 URL：调用 `HtmlToObsidianPipeline.process_url`；完成后带删除按钮（回调 `delete_file`）。
-- 截图：`capture_screenshot` 使用 Camoufox 全页截图。
+- 截图：`capture_screenshot` 使用 OpenCLI 连接用户 Chrome 截图。
 
 ### pipeline.py - 摘要/发布主流程
 
@@ -72,21 +75,21 @@ graph LR
 
 - 入口 `fetchers.fetch_page(url, config)`：
   1. 显式路由表（当前内置 GitHub 专用 fetcher）。
-  2. Headless 兜底（Camoufox），命中策略注册表时可定制处理/提取/构建。
+  2. OpenCLI 兜底（连接用户 Chrome），命中策略注册表时可定制处理/提取/构建。
   3. Markdown 过短 (< `MIN_CONTENT_FOR_RETRY`=500) 且未显式关闭 defuddle 时，尝试 Defuddle 补抓。
 - 常量：`MIN_CONTENT_FOR_RETRY`、`MIN_CONTENT_FOR_SUMMARY`（均 500 字符）。
 - 公共结构：`PageContent`（pydantic BaseModel，url/final_url/title/text/markdown/raw_html/article_html/extra_meta），`FetchError`。
-- 截图：`capture_screenshot(url)`（Camoufox，全页）。
+- 截图：`capture_screenshot(url)`（OpenCLI 连接用户 Chrome）。
 
 #### headless.py + headless_strategies/*
 
-- 使用 Camoufox（Firefox）抓取；默认后处理 `remove_overlays`（去 Cookie/弹窗），默认滚动触发懒加载。
+- 使用 OpenCLI 连接用户 Chrome 抓取；默认后处理 `remove_overlays`（去 Cookie/弹窗），默认滚动触发懒加载。
 - 路由注册：`headless_strategies.registry.route(pattern, timeout=None, wait_selector=None, scroll=True)` 装饰器，支持装饰函数（process_page）或类（process/extract/build）。
 - `HeadlessConfig`：timeout / wait_selector / scroll；策略可覆盖 post_process、extract、build_content。
 - 内置策略：
   - `TwitterStrategy`：等待 tweetText，不滚动；移除登录遮挡，提取作者/正文/互动/图片/视频/引用，构建 Markdown。
   - `process_huggingface`：检测 `iframe.space-iframe` 并跳转到真实应用页面，避免错误滚动。
-- `camoufox_helper`：惰性加载、自动滚动、移除悬浮窗（点击接受按钮 + 移除常见选择器），Playwright 错误封装为 `FetchError`。
+- `opencli_helper`：调用 `opencli browser <session>`，提供兼容原 Playwright 子集的 Page 适配器；自动滚动、移除悬浮窗，CLI 错误封装为 `FetchError`。
 - `html_utils`：Readability 提取、相对链接转绝对、HTML→Markdown（ATX 标题）。
 
 #### defuddle.py
@@ -104,7 +107,7 @@ graph LR
 
 #### screenshot.py
 
-- `capture_screenshot(url, timeout=15, full_page=True)`：Camoufox 截图，完成后自动清理临时文件。
+- `capture_screenshot(url, timeout=15, full_page=True)`：OpenCLI 截图，完成后自动清理临时文件。
 
 ### markdown_chunker.py
 
@@ -140,7 +143,7 @@ sequenceDiagram
     participant TG as Telegram Bot
     participant P as Pipeline
     participant F as Fetchers
-    participant HF as Headless/策略
+        participant HF as OpenCLI/策略
     participant DF as Defuddle
     participant MC as markdown_chunker
     participant LC as llm_client
@@ -150,8 +153,8 @@ sequenceDiagram
     U->>TG: 发送 URL
     TG->>P: process_url(url)
     P->>F: fetch_page(url)
-    F->>HF: headless 抓取(未命中专用)
-    HF-->>F: PageContent(headless)
+    F->>HF: OpenCLI 抓取(未命中专用)
+    HF-->>F: PageContent(opencli)
     F->>DF: Defuddle 补抓(内容<500 且显式启用)
     DF-->>F: PageContent(defuddle)
     F-->>P: PageContent
